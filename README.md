@@ -102,7 +102,7 @@ DSH 的会话彼此独立。你在一个会话里聊了三十轮，把方案、�
 
 ```powershell
 # 单元测试（core 纯函数 + 存储 + 真实 client.js 的加载与注册）
-node --test test/
+node --test "test/*.test.js"
 
 # 修改 src/core 或 dsh-plugin/src 之后：重新生成单文件 client.js
 node tools/build-client.mjs

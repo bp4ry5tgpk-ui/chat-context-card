@@ -1,15 +1,16 @@
 {
   "name": "chat-context-card",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "DeepSeek 网页版 · 上下文卡片（MV3 扩展，无构建）",
+  "description": "DeepSeek Harness 上下文卡片插件：钉住关键消息，合成可导出/复制的卡片",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "test:flat": "node --test --test-isolation=none \"test/*.test.js\"",
-    "test:watch": "node --test --watch test/"
+    "test:watch": "node --test --watch \"test/*.test.js\"",
+    "build": "node tools/build-client.mjs"
   }
 }
