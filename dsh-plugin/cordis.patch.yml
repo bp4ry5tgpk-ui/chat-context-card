@@ -1,0 +1,3 @@
+- insert:
+    - id: chat-context-card
+      name: 'dsh-context-card'

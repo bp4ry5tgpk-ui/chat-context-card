@@ -1,0 +1,22 @@
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |

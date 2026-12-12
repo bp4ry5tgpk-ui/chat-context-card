@@ -1,0 +1,47 @@
+{
+  "name": "dsh-context-card",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek Harness 上下文卡片：钉住会话里的关键消息，合成结构化卡片导出或复制",
+  "license": "MIT",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "context",
+    "prompt"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/USER/dsh-context-card.git"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-chat"
+      ]
+    }
+  }
+}

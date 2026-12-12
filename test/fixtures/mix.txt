@@ -1,0 +1,1 @@
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。

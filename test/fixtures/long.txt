@@ -1,0 +1,222 @@
+﻿## Segment 1
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 2
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 3
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 4
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+
+## Segment 5
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 6
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 7
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 8
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+
+## Segment 9
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 10
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 11
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 12
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+
+## Segment 13
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 14
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 15
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 16
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+
+## Segment 17
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 18
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 19
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 20
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+
+## Segment 21
+我们要给这套系统加一个离线优先的缓存层。现在的做法是每次请求都回源，P95 已经到 1.8 秒，运营那边天天在群里催。讨论之后决定了三件事：第一，用 IndexedDB 存最近七天的会话，不再用内存缓存；第二，服务端只做增量下发，客户端自己合并；第三，冲突策略先按「客户端时间戳较新者胜」，等下一个版本再换成向量时钟。已经排除的方案有两个：一是直接把 JSON 塞进 localStorage，理由是 5MB 配额不够用、而且同步 API 会卡主线程；二是引入第三方缓存库，理由是打包体积要多 40KB，而且它把失效策略写死了，我们改不动。当前的状态是 schema 已经定稿，写入链路还没接上，读路径只跑通了 mock。下一步先补单元测试，再找两个内部用户灰度一周。
+
+
+## Segment 22
+The decision for the search service was to keep Postgres as the source of truth and add a read-through cache in front of it. We rejected Elasticsearch for now: it would double the operational surface, and our query volume is still under 40 requests per second. We also rejected denormalising the product table, because the write path already has three consumers and nobody wants to own the backfill. Current state: cache hit rate is 62 percent on staging, invalidation runs on write, and we have no metrics on stale reads yet. Next step is to add a ttl of five minutes and a dashboard for p99 latency before we ship to production.
+
+
+## Segment 23
+接口层用的是 gRPC，但前端要 JSON，所以 gateway 做了一层 transcoding。上个版本把 timeout 从 3s 调到 8s 之后，retry 反而变多了——因为上游 db 的 connection pool 只有 20，8s 内积压的请求把池子占满了。结论：timeout 回退到 4s，同时把 connection pool 提到 50，并且在 client 侧加 circuit breaker。排除的做法是加大 retry budget，理由是那只会让雪崩更严重。目前的阻塞点是压测环境只有单机，worker 扩展到 4 之后 p99 数据不可信，需要先申请一台 8C16G 的机器。下一步：申请机器 → 重跑压测 → 再决定是否开 graceful degradation。
+
+
+## Segment 24
+### 缓存失效的实现
+
+```python
+def invalidate(session_id: str) -> None:
+    # 先删 L2，再删 L1，避免读到已失效的旧值
+    redis.delete(f"sess:{session_id}")
+    lru.pop(session_id, None)
+```
+
+调用方需要注意，只删一层会读到脏数据：
+
+```js
+const key = `sess:${id}`;
+await store.del(key);   // 两层都要删
+```
+
+另外 `ttl` 目前是 300 秒，和 JWT 的有效期一致；如果要改，记得同时改 refresh token 的逻辑，否则会出现「缓存还没过期、token 先过期」的 401。
+
+| 层 | 存储 | TTL |
+| --- | --- | --- |
+| L1 | 进程内 LRU | 60s |
+| L2 | Redis | 300s |
+
+

@@ -1,0 +1,15 @@
+{
+  "name": "chat-context-card",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DeepSeek 网页版 · 上下文卡片（MV3 扩展，无构建）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "test:flat": "node --test --test-isolation=none \"test/*.test.js\"",
+    "test:watch": "node --test --watch test/"
+  }
+}
