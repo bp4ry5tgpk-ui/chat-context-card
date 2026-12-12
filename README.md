@@ -2,6 +2,8 @@
 
 > 给 DeepSeek Harness 用的右栏插件：把长会话里值得带走的几条消息钉住，加上你自己写的五段结论，压成一张卡片——导出成 `.md` 或直接复制，粘到新会话里不用再重述背景。
 
+**English** · A right-sidebar plugin for DeepSeek Harness. Pin the messages worth carrying from a long session, write five short sections yourself, and get one structured card to export or copy into a new session — no re-explaining the background.
+
 ## 它解决什么
 
 DSH 的会话彼此独立。你在一个会话里聊了三十轮，把方案、约束、踩过的坑都磨清楚了；开个新会话做其中一件小事时，它对此一无所知。
