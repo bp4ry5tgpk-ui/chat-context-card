@@ -1,6 +1,6 @@
 # BRIEF · DSH 上下文卡片插件 v0.1
 
-- 状态：**已安装 v0.2.0**（`@local/chat-context-card`，profile=`desktop`，`application: applied`）· M1/M2 已验证 · v0.2.0 新增「读取全部历史」应对会话分页 · 待验收 M3–M10
+- 状态：**v0.4.0 已发布**（本地安装 + GitHub 私有仓库）· A1' 与 M1–M12 已实测通过 · 后续计划见 §8
 - 位置：`dsh-plugin/`
 - 前身：Chrome 扩展方案已归档（见 `BRIEF.md`），`src/core` 与 `src/store.js` 原样复用
 - 日期：2026-12-12

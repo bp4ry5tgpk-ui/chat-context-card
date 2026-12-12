@@ -6,7 +6,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -62,14 +62,3 @@ test('所有模块可在无 chrome / 无 document 的环境 import', async () =>
     assert.ok(Object.keys(mod).length > 0, `${base(file)} 没有任何导出`);
   }
 });
-
-test(
-  '选择器只在 adapter.js',
-  { skip: !existsSync(join(srcDir, 'adapter.js')) },
-  () => {
-    for (const file of listJs(srcDir).filter((f) => base(f) !== 'adapter.js')) {
-      const code = stripComments(readFileSync(file, 'utf8'));
-      assert.doesNotMatch(code, /querySelector|getElementsBy|getElementById|closest\(/, `${base(file)} 私自写了选择器`);
-    }
-  },
-);

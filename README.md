@@ -123,7 +123,7 @@ dsh-plugin/          插件包（package.json / cordis.patch.yml / client.js / l
 src/core/            纯函数：keys / truncate / estimate / render / schema
 src/store.js         可注入 backend 的存储层（串行化、配额、迁移）
 tools/build-client.mjs  把 core + store + ui 拼成单文件 client.js
-test/                92 个用例（+1 跳过：那条 adapter 红线测试随归档一起停用）
+test/                92 个用例
 BRIEF-DSH.md         设计文档与验收清单
 archive/             早期 Chrome 扩展方案（adapter / DOM 探针 / 旧 BRIEF），仅作档案
 ```
