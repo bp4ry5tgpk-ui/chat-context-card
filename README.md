@@ -4,6 +4,8 @@
 
 **English** · A right-sidebar plugin for DeepSeek Harness. Pin the messages worth carrying from a long session, write five short sections yourself, and get one structured card to export or copy into a new session — no re-explaining the background.
 
+![上下文卡片面板：钉住 2 条消息，五段里已填了前三段](docs/screenshot.png)
+
 ## 它解决什么
 
 DSH 的会话彼此独立。你在一个会话里聊了三十轮，把方案、约束、踩过的坑都磨清楚了；开个新会话做其中一件小事时，它对此一无所知。
